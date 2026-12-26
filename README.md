@@ -13,9 +13,9 @@ events:
 | `editor` | `Editor`: a single-line field or a multi-line text with soft wrapping; `Submit::Enter` (Enter acts, ⌥Enter breaks the line) or `Submit::ModifiedEnter` (the other way round). |
 | `list` | `ListView`: items of any height, "↑ N more" / "↓ N more", page keys and the wheel. |
 | `chrome` | Panels with a double frame, the status line, the F-key bar, dialog windows and buttons. |
-| `dialog` | `Confirm`, `Prompt`, `Form`, `Menu`, `Checklist`, `TextView`, `Help`, `FilePicker`. |
+| `dialog` | `Confirm`, `Prompt`, `Form`, `Menu`, `Checklist`, `Choice` (an item and flags), `TextView`, `Help`, `FilePicker`, `Progress` (updated by the app through `Modal::get_mut`). |
 | `clipboard` | `Clipboard`: the system clipboard, or the terminal (OSC 52) without one. |
-| `text` | Widths, wrapping, shortening and case-insensitive matches. |
+| `text` | Widths, wrapping, shortening, case-insensitive matches, and `spread` for a row with parts at both ends. |
 
 A dialog ends with a typed result, which `DialogExt::map` turns into an action of the app, so the app keeps a single
 `Option<Modal<Action>>`:

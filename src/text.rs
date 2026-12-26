@@ -81,6 +81,33 @@ pub fn wrap_text(text: &str, width: usize, indent: usize) -> Vec<String> {
         .collect()
 }
 
+/// One row of `width` columns: `left` at the start and `right` at the end, `left` shortened with "…" when both do
+/// not fit. `right` is kept whole as long as it fits.
+pub fn spread(left: Line<'static>, right: Line<'static>, width: usize) -> Line<'static> {
+    let right_width = right.width().min(width);
+    // A space between the parts, when there is a right one.
+    let room = width.saturating_sub(right_width + usize::from(right_width > 0));
+    let mut spans = Vec::new();
+    let mut used = 0;
+    for span in left.spans {
+        let span_width = span.width();
+        if used + span_width <= room {
+            used += span_width;
+            spans.push(span);
+            continue;
+        }
+        let cut = shorten(&span.content, room - used);
+        used += cut.width();
+        spans.push(Span::styled(cut, span.style));
+        break;
+    }
+    if right_width > 0 {
+        spans.push(Span::raw(" ".repeat(width.saturating_sub(used + right_width))));
+        spans.extend(right.spans);
+    }
+    Line::from(spans)
+}
+
 /// Byte ranges of the non-overlapping case-insensitive occurrences of `needle` in `haystack`.
 pub fn find_matches(haystack: &str, needle: &str) -> Vec<Range<usize>> {
     let needle: Vec<char> = needle.chars().map(fold).collect();
@@ -161,6 +188,14 @@ mod tests {
         let found = find_matches("Привет мир", "МИР");
         assert_eq!(found.iter().map(|range| &"Привет мир"[range.clone()]).collect::<Vec<_>>(), ["мир"]);
         assert!(find_matches("abc", "").is_empty());
+    }
+
+    #[test]
+    fn spreads_two_parts_over_the_row_shortening_the_left_one() {
+        let text = |line: Line| line.spans.iter().map(|span| span.content.as_ref()).collect::<String>();
+        assert_eq!(text(spread(Line::raw("name"), Line::raw("12 KB"), 12)), "name   12 KB");
+        assert_eq!(text(spread(Line::raw("a long name"), Line::raw("12 KB"), 12)), "a lon… 12 KB");
+        assert_eq!(text(spread(Line::from(vec![Span::raw("📁 "), Span::raw("dir")]), Line::raw(""), 6)), "📁 dir");
     }
 
     #[test]

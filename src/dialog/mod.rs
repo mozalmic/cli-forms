@@ -19,11 +19,13 @@
 //! ```
 
 mod checklist;
+mod choice;
 mod confirm;
 mod file_picker;
 mod form;
 mod help;
 mod menu;
+mod progress;
 mod prompt;
 mod text_view;
 
@@ -39,11 +41,13 @@ use crate::text::printable;
 use crate::theme::Theme;
 
 pub use checklist::Checklist;
+pub use choice::Choice;
 pub use confirm::Confirm;
 pub use file_picker::{FilePicker, file_size};
 pub use form::Form;
 pub use help::Help;
 pub use menu::Menu;
+pub use progress::Progress;
 pub use prompt::Prompt;
 pub use text_view::TextView;
 
@@ -144,6 +148,11 @@ impl<A: 'static> Modal<A> {
     pub fn get<D: Dialog>(&self) -> Option<&D> {
         self.inner.dialog().downcast_ref()
     }
+
+    /// The dialog, when it is a `D`, to change it while it is open, such as the state of a [`Progress`].
+    pub fn get_mut<D: Dialog>(&mut self) -> Option<&mut D> {
+        self.inner.dialog_mut().downcast_mut()
+    }
 }
 
 trait Erased<A> {
@@ -151,6 +160,7 @@ trait Erased<A> {
     fn render(&mut self, frame: &mut Frame, theme: &Theme);
     fn set_error(&mut self, error: String);
     fn dialog(&self) -> &dyn Any;
+    fn dialog_mut(&mut self) -> &mut dyn Any;
 }
 
 /// The last row of a dialog: the error of its result, or the hint of its keys.
@@ -182,6 +192,10 @@ impl<D: Dialog, A, F: FnMut(D::Output) -> A> Erased<A> for Mapped<D, F> {
 
     fn dialog(&self) -> &dyn Any {
         &self.dialog
+    }
+
+    fn dialog_mut(&mut self) -> &mut dyn Any {
+        &mut self.dialog
     }
 }
 
