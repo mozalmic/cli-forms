@@ -130,7 +130,8 @@ impl<T: Clone + 'static> Dialog for Choice<T> {
             frame.render_widget(Paragraph::new(self.empty.as_str()), list_area);
         } else {
             let items = self.items.iter().map(|(label, _)| ListItem::new(printable(label))).collect();
-            let highlight = theme.selection(self.flag.is_none());
+            // The chosen item stays seen while the flags have the focus.
+            let highlight = if self.flag.is_none() { theme.selected } else { theme.marked };
             self.list.render(frame, list_area, items, highlight, theme.help_bold);
         }
         let flags: Vec<Line> = self
