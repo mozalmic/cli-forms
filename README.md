@@ -12,7 +12,7 @@ events:
 | `term` | `Term`: raw mode, the alternate screen, bracketed paste, the mouse wheel and unambiguous ⌥Enter / ⇧Enter; restored on drop and on a panic. |
 | `editor` | `Editor`: a single-line field or a multi-line text with soft wrapping; `Submit::Enter` (Enter acts, ⌥Enter breaks the line) or `Submit::ModifiedEnter` (the other way round). |
 | `list` | `ListView`: items of any height, "↑ N more" / "↓ N more", page keys and the wheel. |
-| `chrome` | Panels with a double frame, the status line, the F-key bar, dialog windows and buttons. |
+| `chrome` | Panels with a double frame, the status line, the F-key bar, dialog windows and buttons; `left_width` and `resize_delta` for a left panel that Option-minus and Option-plus make narrower or wider. |
 | `dialog` | `Confirm`, `Prompt`, `Form`, `Menu`, `Checklist`, `Choice` (an item and flags), `TextView`, `Help`, `FilePicker`, `Progress` (updated by the app through `Modal::get_mut`). |
 | `clipboard` | `Clipboard`: the system clipboard, or the terminal (OSC 52) without one. |
 | `text` | Widths, wrapping, shortening, case-insensitive matches, and `spread` for a row with parts at both ends. |

@@ -1,5 +1,6 @@
 //! What frames the content: panels, the status line, the F-key bar, dialog windows and their buttons.
 
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Margin, Rect};
 use ratatui::style::Style;
@@ -93,6 +94,7 @@ pub fn window(
     let shadow = Rect { x: area.x + 2, y: area.y + 1, ..area }.intersection(screen);
     frame.buffer_mut().set_style(shadow, theme.shadow);
     frame.render_widget(Clear, area);
+    cut_wide_before(frame, area);
     let block = Block::bordered()
         .border_type(BorderType::Double)
         .style(style)
@@ -100,6 +102,41 @@ pub fn window(
     let inner = block.inner(area).inner(Margin::new(1, 0));
     frame.render_widget(block, area);
     inner
+}
+
+/// Blanks a wide char, such as an emoji, that starts just left of `area` and so reaches into it: ratatui does not
+/// draw the cell after a wide char, which would leave the char over what is drawn in `area`.
+fn cut_wide_before(frame: &mut Frame, area: Rect) {
+    let Some(x) = area.x.checked_sub(1) else { return };
+    let buffer = frame.buffer_mut();
+    for y in area.top()..area.bottom() {
+        let cell = &mut buffer[(x, y)];
+        if crate::text::width(cell.symbol()) > 1 {
+            cell.set_symbol(" ");
+        }
+    }
+}
+
+/// How much Option-minus and Option-plus change the width of the left panel: -2 and +2. macOS terminals without
+/// "Option as Meta" send the chars of the keys instead: – and ≠ or ±.
+pub fn resize_delta(key: &KeyEvent) -> Option<i16> {
+    let alt = key.modifiers.contains(KeyModifiers::ALT);
+    match key.code {
+        KeyCode::Char('-') if alt => Some(-2),
+        KeyCode::Char('+' | '=') if alt => Some(2),
+        KeyCode::Char('–') => Some(-2),
+        KeyCode::Char('≠' | '±') => Some(2),
+        _ => None,
+    }
+}
+
+/// The width of the left panel of `total` columns: `default` changed by `offset`, leaving at least 10 columns to
+/// each panel. `offset` is cut to what is used, so that changing it past a limit does not pile up.
+pub fn left_width(total: u16, default: u16, offset: &mut i16) -> u16 {
+    let max = total.saturating_sub(10).max(10) as i32;
+    let width = (default as i32 + *offset as i32).clamp(10.min(max), max);
+    *offset = (width - default as i32) as i16;
+    width as u16
 }
 
 /// A row of mc buttons, the focused one highlighted.
@@ -112,4 +149,40 @@ pub fn buttons(frame: &mut Frame, area: Rect, labels: &[&str], focused: usize, s
         spans.push(Span::styled(format!("[ {label} ]"), if index == focused { focus } else { style }));
     }
     frame.render_widget(Paragraph::new(Line::from(spans)).centered(), area);
+}
+
+#[cfg(test)]
+mod tests {
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+
+    use super::*;
+
+    #[test]
+    fn a_window_blanks_a_wide_char_reaching_into_it() {
+        let mut terminal = Terminal::new(TestBackend::new(20, 5)).unwrap();
+        terminal
+            .draw(|frame| {
+                // The window of 10 columns starts at 5: the folder at 4 reaches into it.
+                frame.buffer_mut().set_string(4, 2, "📁", Style::new());
+                window(frame, 10, 5, "x", Style::new(), Style::new(), &Theme::MC);
+            })
+            .unwrap();
+        assert_eq!(terminal.backend().buffer()[(4, 2)].symbol(), " ");
+        assert_eq!(terminal.backend().buffer()[(5, 2)].symbol(), "║");
+    }
+
+    #[test]
+    fn the_left_panel_keeps_ten_columns_to_each_side() {
+        let mut offset = 0;
+        assert_eq!(left_width(100, 25, &mut offset), 25);
+        offset = 100;
+        assert_eq!((left_width(100, 25, &mut offset), offset), (90, 65));
+        offset = -100;
+        assert_eq!((left_width(100, 25, &mut offset), offset), (10, -15));
+        let key = |code, modifiers| KeyEvent::new(code, modifiers);
+        assert_eq!(resize_delta(&key(KeyCode::Char('-'), KeyModifiers::ALT)), Some(-2));
+        assert_eq!(resize_delta(&key(KeyCode::Char('≠'), KeyModifiers::NONE)), Some(2));
+        assert_eq!(resize_delta(&key(KeyCode::Char('-'), KeyModifiers::NONE)), None);
+    }
 }
